@@ -239,8 +239,8 @@ body.dark-mode .car-title-button,body.dark-mode .fuel-price-row{background:#0b12
     <button id="themeToggleBtn" class="theme-toggle" type="button" aria-label="Dark mode" title="Dark mode">☾</button>
     <h1>FUEL TRACKER</h1>
     <div class="hero-actions">
-      <button id="driveToggleBtn" class="drive-toggle" type="button" aria-expanded="false"><svg class="drive-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#3ecf8e" d="M24 4 5 16v16l19 12 19-12V16z"/><path fill="#0f172a" opacity=".25" d="M24 4v40l19-12V16z"/></svg><span>Supabase<small id="driveQuickStatus">не е настроен</small></span></button>
-      <div id="driveIconStatus" class="drive-icon-status neutral" title="Статус на Supabase синхронизацията">DB</div>
+      <button id="driveToggleBtn" class="drive-toggle" type="button" aria-expanded="false"><svg class="drive-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#0f9d58" d="M17 6 2 32l7 10 15-26z"/><path fill="#fbbc04" d="M17 6h14l15 26H32z"/><path fill="#4285f4" d="M16 32h30l-7 10H9z"/></svg><span>Google Drive<small id="driveQuickStatus">не е настроен</small></span></button>
+      <div id="driveIconStatus" class="drive-icon-status neutral" title="Статус на Google Drive синхронизацията">Drive</div>
     </div>
   </header>
   <div id="carAlertBar" class="car-alert-bar"></div>
@@ -373,30 +373,30 @@ body.dark-mode .car-title-button,body.dark-mode .fuel-price-row{background:#0b12
   <section id="drivePanel" class="panel drive-panel" aria-hidden="true">
     <div class="section-head compact">
       <div>
-        <p class="eyebrow">Supabase база</p>
+        <p class="eyebrow">Google Drive</p>
         <h2>Синхронизация</h2>
       </div>
       <div class="drive-header-actions">
-        <span id="driveConfigBadge" class="records-pill">Supabase: не е настроен</span>
+        <span id="driveConfigBadge" class="records-pill">Google Drive: не е настроен</span>
         <button id="closeDrivePanelBtn" class="ghost small" type="button">Скрий</button>
       </div>
     </div>
-    <div class="drive-grid">
-      <label class="field"><span>Supabase Project URL</span><input id="driveUrl" type="url" placeholder="https://project-ref.supabase.co"><em>URL адресът е вграден в приложението. Данните се пазят в таблица <strong>fuel_tracker_snapshots</strong>.</em></label>
-      <div class="drive-options">
-        <div class="check-row"><span class="sync-icon">✓</span><div><strong>Синхронизацията е винаги включена</strong><br><small>При отваряне зарежда от Supabase, а при всяка промяна записва автоматично.</small></div></div>
-        <div class="check-row"><span class="sync-icon">✓</span><div><strong>Локално резервно копие</strong><br><small>Ако няма интернет, приложението продължава да пази данните локално.</small></div></div>
-        <div class="compat-note">Данните вече се синхронизират със Supabase и остават налични локално като резервно копие.</div>
-      </div>
+    <div class="field-grid two">
+      <label class="field"><span>Адрес на Apps Script</span><input id="driveUrl" type="url" placeholder="https://script.google.com/…/exec"></label>
+      <label class="field"><span>Ключ за синхронизация</span><input id="driveKey" type="password" autocomplete="off"></label>
     </div>
     <div class="button-row wrap">
-      <button id="saveDriveSettingsBtn" class="primary" type="button">Запази Supabase</button>
-      <button id="saveDriveBtn" class="ghost" type="button">Запиши сега</button>
-      <button id="loadDriveBtn" class="ghost" type="button">Зареди</button>
+      <button id="saveDriveSettingsBtn" class="primary" type="button">Свържи Google Drive</button>
+      <button id="syncDriveBtn" class="ghost" type="button" disabled>Синхронизирай</button>
       <button id="logoutBtn" class="danger" type="button">Изход</button>
     </div>
-    <p id="syncStatus" class="sync-status">Supabase синхронизацията е включена.</p>
-    <div class="sync-help"><strong>Supabase:</strong> данните се записват автоматично при всяка промяна и се пазят локално като резервно копие.</div>
+    <p id="syncStatus" class="sync-status" aria-live="polite">Данните се пазят локално.</p>
+    <div id="driveConflictActions" hidden>
+      <div class="button-row wrap">
+        <button id="downloadDriveCopyBtn" class="ghost" type="button">Изтегли копието от Drive</button>
+        <button id="useDriveCopyBtn" class="ghost" type="button">Използвай копието от Drive</button>
+      </div>
+    </div>
   </section>
 
   <section class="panel entries-panel">
@@ -441,19 +441,15 @@ body.dark-mode .car-title-button,body.dark-mode .fuel-price-row{background:#0b12
   <div id="monthRail" class="month-rail"></div>
 </nav>
 
+<script src="drive-sync.js"></script>
 <script>
 const STORAGE_KEY = "fuel_manual_tracker_v4";
-const SETTINGS_KEY = "fuel_manual_tracker_settings_v4";
 const THEME_KEY = "fuel_tracker_theme_v1";
 const AUTH_REMEMBER_KEY = "fuel_tracker_auth_remember_v22";
 const AUTH_SESSION_KEY = "fuel_tracker_auth_session_v22";
 const LOGIN_LAST_USER_KEY = "fuel_tracker_login_last_user_v22";
 const APP_LOGIN_USERNAME = "Svetlicha";
 const APP_LOGIN_PASSWORD = "svetliN88";
-const SUPABASE_URL = "https://fftttgctstauswnfqxyp.supabase.co";
-const SUPABASE_KEY = "sb_publishable_gHUNLLN-MpNgfZgHkIJI2A_IOLTmxfO";
-const SUPABASE_TABLE = "fuel_tracker_snapshots";
-const SUPABASE_ROW_ID = "default";
 const BG_MONTHS = ["Януари","Февруари","Март","Април","Май","Юни","Юли","Август","Септември","Октомври","Ноември","Декември"];
 const BG_MONTHS_SHORT = ["Ян","Фев","Мар","Апр","Май","Юни","Юли","Авг","Сеп","Окт","Ное","Дек"];
 const WEEK_DAYS = ["Пн","Вт","Ср","Чт","Пт","Сб","Нд"];
@@ -477,8 +473,6 @@ let carProfiles = [{ id: DEFAULT_CAR_ID, name: DEFAULT_CAR_NAME, createdAt: new 
 let activeCarId = DEFAULT_CAR_ID;
 let editingId = null;
 let pickerMonth = new Date();
-let settings = { supabaseUrl: SUPABASE_URL, supabaseKey: SUPABASE_KEY, autoSync: true, preferRemoteOnStart: true };
-let syncTimer = null;
 let appBooted = false;
 let activeCarDocumentKey = null;
 let carDocumentPickerMonth = new Date();
@@ -790,19 +784,12 @@ function loadLocal(){
   } catch(e){}
   ensureDefaultCar();
   entries = entries.map(normalizeEntry).filter(Boolean);
-  try { settings = { ...settings, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')) }; }
-  catch(e){}
-  if (String(SUPABASE_URL || '').trim()) settings.supabaseUrl = String(SUPABASE_URL).trim();
-  if (String(SUPABASE_KEY || '').trim()) settings.supabaseKey = String(SUPABASE_KEY).trim();
-  settings.autoSync = true;
-  settings.preferRemoteOnStart = true;
 }
 function saveLocal(){
   ensureDefaultCar();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
   localStorage.setItem(CAR_PROFILE_KEY, JSON.stringify({ carProfiles, activeCarId }));
 }
-function saveSettings(){ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
 function normalizeEntry(e){
   if (!e) return null;
   const liters = parseNumber(e.liters);
@@ -1097,16 +1084,19 @@ function clearAll(){
 function saveAndRender(message=''){
   saveLocal();
   render();
-  if (message) setSyncStatus(message, 'ok');
+  if (message) setSyncStatus(message, 'local');
   scheduleDriveSave();
 }
 
 function exportJson(){
-  const blob = new Blob([JSON.stringify(dataPayload(), null, 2)], {type:'application/json'});
+  downloadJson(dataPayload(), `fuel-data-${todayISO()}.json`);
+}
+function downloadJson(data, filename){
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `fuel-data-${todayISO()}.json`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1133,64 +1123,6 @@ function importJson(file){
 }
 
 
-function shortDriveStatus(text, type=''){
-  const raw = String(text || '').trim();
-  if (type === 'ok') return 'OK';
-  if (type === 'busy') return '...';
-  if (type === 'warn') return raw ? raw.replace(/^Предупреждение:\s*/i,'').slice(0, 80) : 'Внимание';
-  if (type === 'error') return raw ? raw.slice(0, 90) : 'Грешка';
-  return getSupabaseUrl() ? 'DB' : 'OFF';
-}
-function setDriveIconStatus(text, type=''){
-  const iconStatus = $('driveIconStatus');
-  if (!iconStatus) return;
-  const safeType = type || 'neutral';
-  iconStatus.textContent = shortDriveStatus(text, type);
-  iconStatus.title = String(text || 'Статус на Supabase синхронизацията');
-  iconStatus.className = `drive-icon-status ${safeType}`.trim();
-}
-function setSyncStatus(text, type=''){
-  const el = $('syncStatus');
-  if (el) {
-    el.textContent = text;
-    el.className = `sync-status ${type}`.trim();
-  }
-  const quick = $('driveQuickStatus');
-  if (quick && text) {
-    quick.textContent = type === 'ok' ? 'OK' : (type === 'error' ? 'грешка' : (type === 'busy' ? 'запис...' : (getSupabaseUrl() ? 'настроен' : 'не е настроен')));
-  }
-  setDriveIconStatus(text, type);
-}
-function getSupabaseUrl(){
-  return String((SUPABASE_URL || settings.supabaseUrl || '')).trim().replace(/\/rest\/v1\/?$/,'').replace(/\/$/,'');
-}
-function getSupabaseKey(){
-  return String(SUPABASE_KEY || settings.supabaseKey || '').trim();
-}
-function supabaseEndpoint(query=''){
-  return `${getSupabaseUrl()}/rest/v1/${SUPABASE_TABLE}${query}`;
-}
-function supabaseHeaders(extra={}){
-  const key = getSupabaseKey();
-  return { apikey:key, Authorization:`Bearer ${key}`, ...extra };
-}
-function updateDriveUI(){
-  const url = getSupabaseUrl();
-  if ($('driveUrl')) {
-    $('driveUrl').value = url || settings.supabaseUrl || '';
-    $('driveUrl').readOnly = !!String(SUPABASE_URL || '').trim();
-    $('driveUrl').title = $('driveUrl').readOnly ? 'Supabase URL адресът е вграден в HTML кода.' : '';
-  }
-  settings.autoSync = true;
-  settings.preferRemoteOnStart = true;
-  if ($('driveConfigBadge')) {
-    $('driveConfigBadge').textContent = url ? 'Supabase: включен' : 'Supabase: не е настроен';
-    $('driveConfigBadge').className = url ? 'records-pill sync-on' : 'records-pill';
-  }
-  if ($('driveQuickStatus')) $('driveQuickStatus').textContent = url ? 'настроен' : 'не е настроен';
-  if ($('driveToggleBtn')) $('driveToggleBtn').classList.toggle('connected', !!url);
-  setDriveIconStatus(url ? 'Supabase е настроен.' : 'Supabase не е настроен.', url ? 'neutral' : 'warn');
-}
 function openDrivePanel(scroll=true){
   const panel = $('drivePanel');
   const btn = $('driveToggleBtn');
@@ -1212,100 +1144,6 @@ function toggleDrivePanel(){
   const panel = $('drivePanel');
   if (!panel) return;
   panel.classList.contains('open') ? closeDrivePanel() : openDrivePanel(true);
-}
-function saveDriveSettings(){
-  if (!String(SUPABASE_URL || '').trim()) settings.supabaseUrl = $('driveUrl').value.trim().replace(/\/rest\/v1\/?$/,'').replace(/\/$/,'');
-  if (!String(SUPABASE_KEY || '').trim()) settings.supabaseKey = getSupabaseKey();
-  settings.autoSync = true;
-  settings.preferRemoteOnStart = true;
-  saveSettings();
-  updateDriveUI();
-  setSyncStatus(getSupabaseUrl() ? 'Supabase настройките са запазени. Автоматичната синхронизация е включена.' : 'Няма Supabase URL. Данните се пазят локално.', getSupabaseUrl() ? 'ok' : 'warn');
-  if (getSupabaseUrl()) saveToDrive(true);
-}
-function supabaseErrorMessage(err){
-  const msg = String(err && err.message ? err.message : err || '');
-  if (/PGRST205|Could not find the table/i.test(msg)) return 'Supabase таблицата липсва. Стартирай supabase_schema.sql в SQL Editor.';
-  if (/Failed to fetch|NetworkError|Load failed|fetch|abort/i.test(msg)) return 'Неуспешна връзка със Supabase. Данните са запазени локално.';
-  return msg || 'Неуспешна Supabase синхронизация.';
-}
-async function supabaseRequest(pathQuery='', options={}){
-  if (!getSupabaseUrl() || !getSupabaseKey()) throw new Error('Липсва Supabase URL или publishable key.');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  let res;
-  try {
-    res = await fetch(supabaseEndpoint(pathQuery), { ...options, headers: supabaseHeaders(options.headers || {}), signal: controller.signal });
-  } catch(err) {
-    throw new Error(supabaseErrorMessage(err));
-  } finally {
-    clearTimeout(timer);
-  }
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(text || `Supabase върна HTTP ${res.status}.`);
-  }
-  if (res.status === 204) return null;
-  const text = await res.text();
-  return text ? JSON.parse(text) : null;
-}
-async function saveToDrive(manual=false){
-  if (!getSupabaseUrl() || !getSupabaseKey()) {
-    if (manual) { openDrivePanel(true); setSyncStatus('Липсва Supabase URL или publishable key.', 'warn'); }
-    return;
-  }
-  const row = { id: SUPABASE_ROW_ID, payload: dataPayload(), updated_at: new Date().toISOString() };
-  try {
-    setSyncStatus('Записване в Supabase...', 'busy');
-    await supabaseRequest('', {
-      method: 'POST',
-      headers: { 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify(row)
-    });
-    setSyncStatus(`Запазено в Supabase: ${new Date().toLocaleTimeString('bg-BG', {hour:'2-digit', minute:'2-digit'})}`, 'ok');
-  } catch(err) {
-    openDrivePanel(true);
-    setSyncStatus(supabaseErrorMessage(err), 'error');
-  }
-}
-async function loadFromDrive(manual=false){
-  if (!getSupabaseUrl() || !getSupabaseKey()) {
-    if (manual) { openDrivePanel(true); setSyncStatus('Липсва Supabase URL или publishable key.', 'warn'); }
-    return;
-  }
-  try {
-    setSyncStatus('Зареждане от Supabase...', 'busy');
-    const rows = await supabaseRequest(`?id=eq.${encodeURIComponent(SUPABASE_ROW_ID)}&select=payload&limit=1`, { method:'GET' });
-    if (!Array.isArray(rows) || !rows[0]) {
-      if (entries.length || carProfiles.length) {
-        await saveToDrive(false);
-        setSyncStatus(`Мигрирано към Supabase: ${entries.length} записа`, 'ok');
-      } else {
-        setSyncStatus('Supabase е празен. Няма локални записи за миграция.', 'ok');
-      }
-      return;
-    }
-    const remoteData = rows[0].payload;
-    const remoteEntries = normalizeDataPayload(remoteData);
-    if (remoteEntries.length || manual) {
-      applyCarProfilesPayload(remoteData);
-      const map = new Map(entries.map(e=>[e.id,e]));
-      remoteEntries.forEach(e => map.set(e.id, e));
-      entries = [...map.values()];
-      ensureDefaultCar();
-      saveLocal();
-      render();
-    }
-    setSyncStatus(`Заредено от Supabase: ${remoteEntries.length} записа`, 'ok');
-  } catch(err) {
-    openDrivePanel(true);
-    setSyncStatus(supabaseErrorMessage(err) || 'Неуспешно зареждане от Supabase.', 'error');
-  }
-}
-function scheduleDriveSave(){
-  if (!getSupabaseUrl() || !getSupabaseKey()) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => saveToDrive(false), 700);
 }
 
 function renderStatCards(stats, overall){
@@ -1888,16 +1726,14 @@ async function boot(){
   $('driveToggleBtn').addEventListener('click', toggleDrivePanel);
   $('themeToggleBtn')?.addEventListener('click', toggleTheme);
   $('closeDrivePanelBtn').addEventListener('click', closeDrivePanel);
-  $('saveDriveSettingsBtn').addEventListener('click', saveDriveSettings);
-  $('loadDriveBtn').addEventListener('click', () => loadFromDrive(true));
-  $('saveDriveBtn').addEventListener('click', () => saveToDrive(true));
+  initDriveSync();
   $('logoutBtn')?.addEventListener('click', logout);
   $('bottomLogoutBtn')?.addEventListener('click', logout);
   $('prevCalendarMonth').addEventListener('click', () => shiftSelectedMonth(-1));
   $('nextCalendarMonth').addEventListener('click', () => shiftSelectedMonth(1));
   document.querySelectorAll('.fuel-option').forEach(btn => btn.addEventListener('click', () => setFuelType(btn.dataset.type)));
   render();
-  if (getSupabaseUrl() && getSupabaseKey()) await loadFromDrive(false);
+  await syncGoogleDrive();
 }
 
 document.addEventListener('DOMContentLoaded', initAuth);

@@ -1,8 +1,9 @@
-const CACHE_NAME = 'fuel-tracker-v57';
+const CACHE_NAME = 'fuel-tracker-v58';
 const FILES = [
   './',
   './index.html',
   './desktop.html',
+  './drive-sync.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
