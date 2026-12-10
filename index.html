@@ -477,7 +477,7 @@ let appBooted = false;
 let activeCarDocumentKey = null;
 let carDocumentPickerMonth = new Date();
 let repairDraftDate = todayISO();
-let oilEditId = null;
+let oilDraft = null;
 let repairEditId = null;
 let carProfileOpen = false;
 let carAddOpen = false;
@@ -714,8 +714,6 @@ function renderCarDocumentCalendar(doc, selectedDate){
 function renderOilChangeEditor(oil){
   const car = activeCar();
   const history = normalizeOilHistory(car.maintenance?.oilHistory, oil);
-  const editingOil = oilEditId ? history.find(item => item.id === oilEditId) : null;
-  const formOil = editingOil || oil;
   const historyHtml = history.length ? history.map(item => `
       <div class="maintenance-history-item">
         <div><strong>${item.date ? escapeHtml(fmtDate(item.date)) : 'Без дата'}</strong><small>${item.note ? escapeHtml(item.note) : 'Смяна на масло'}</small></div>
@@ -726,15 +724,19 @@ function renderOilChangeEditor(oil){
         </div>
       </div>`).join('') : `<div class="empty-inline">Няма записана история за масло.</div>`;
   return `<div class="oil-change-editor">
-    <div class="oil-change-fields">
-      <div class="oil-date-display"><span>${editingOil ? 'Промяна на запис' : 'Дата на последна смяна'}</span><strong>${formOil.date ? escapeHtml(fmtDate(formOil.date)) : '—'}</strong></div>
-      <label><span>Километраж при смяната</span><input id="oilOdometerInput" type="text" inputmode="decimal" placeholder="Напр. 245000" value="${formOil.odometer > 0 ? escapeHtml(fmtInt(formOil.odometer)) : ''}"></label>
-      <label><span>Сума</span><input id="oilAmountInput" type="text" inputmode="decimal" placeholder="Напр. 120" value="${formOil.amount > 0 ? escapeHtml(fmtNum(formOil.amount,2)) : ''}"></label>
-      <label><span>Какво е сменено</span><textarea id="oilNoteInput" rows="3" placeholder="Масло и филтър, въздушен филтър...">${escapeHtml(formOil.note || '')}</textarea></label>
-      <button id="saveOilChangeBtn" class="primary small" type="button">${editingOil ? 'Запази промяната' : 'Запази смяна'}</button>
-    </div>
+    ${oilDraft ? `
+      <form id="oilChangeForm" class="oil-change-fields">
+        <div class="oil-date-display"><span>${oilDraft.id ? 'Промяна на запис' : 'Нова смяна'}</span><strong>${escapeHtml(fmtDate(oilDraft.date))}</strong></div>
+        <label><span>Километраж при смяната</span><input name="odometer" type="text" inputmode="decimal" placeholder="Напр. 245000" value="${escapeHtml(oilDraft.odometer || '')}"></label>
+        <label><span>Сума</span><input name="amount" type="text" inputmode="decimal" placeholder="Напр. 120" value="${escapeHtml(oilDraft.amount || '')}"></label>
+        <label><span>Какво е сменено</span><textarea name="note" rows="3" placeholder="Масло и филтър, въздушен филтър...">${escapeHtml(oilDraft.note)}</textarea></label>
+        ${renderCarDocumentCalendar(OIL_CHANGE, oilDraft.date)}
+        <div class="button-row">
+          <button class="primary small" type="submit">${oilDraft.id ? 'Запази промяната' : 'Запази смяна'}</button>
+          <button id="cancelOilChangeBtn" class="ghost small" type="button">Отказ</button>
+        </div>
+      </form>` : '<div class="button-row"><button id="newOilChangeBtn" class="primary small" type="button">Нова смяна</button></div>'}
     <div class="oil-calendar-block">
-      ${renderCarDocumentCalendar(OIL_CHANGE, formOil.date || '')}
       <div class="maintenance-history">
         <div class="maintenance-history-title">История масло</div>
         ${historyHtml}
@@ -1417,6 +1419,7 @@ function renderCarProfiles(){
     btn.addEventListener('click', () => {
       activeCarId = btn.dataset.carId;
       activeCarDocumentKey = null;
+      oilDraft = null;
       saveLocal();
       render();
     });
@@ -1443,10 +1446,9 @@ function renderCarProfiles(){
     btn.addEventListener('click', () => {
       const nextKey = btn.dataset.carDocOpen === activeCarDocumentKey ? null : btn.dataset.carDocOpen;
       activeCarDocumentKey = nextKey;
-      oilEditId = null;
+      oilDraft = null;
       repairEditId = null;
-      if (nextKey === OIL_CHANGE.key) carDocumentPickerMonth = parseISO(activeCar().maintenance?.oil?.date || todayISO());
-      else if (nextKey === REPAIR_LOG.key) {
+      if (nextKey === REPAIR_LOG.key) {
         repairDraftDate = normalizeRepairHistory(activeCar().maintenance?.repairs)[0]?.date || todayISO();
         carDocumentPickerMonth = parseISO(repairDraftDate);
       }
@@ -1461,27 +1463,45 @@ function renderCarProfiles(){
     });
   });
   docGrid.querySelectorAll('[data-car-doc-date]').forEach(btn => btn.addEventListener('click', () => {
-    if (activeCarDocumentKey === OIL_CHANGE.key) saveOilChange({ date: btn.dataset.carDocDate, odometer: $('oilOdometerInput')?.value, amount: $('oilAmountInput')?.value, note: $('oilNoteInput')?.value }, true);
-    else if (activeCarDocumentKey === REPAIR_LOG.key) {
+    if (activeCarDocumentKey === OIL_CHANGE.key && oilDraft) {
+      oilDraft.date = btn.dataset.carDocDate;
+      carDocumentPickerMonth = parseISO(oilDraft.date);
+      renderCarProfiles();
+    } else if (activeCarDocumentKey === REPAIR_LOG.key) {
       repairDraftDate = btn.dataset.carDocDate;
       renderCarProfiles();
     }
     else saveCarDocument(activeCarDocumentKey, btn.dataset.carDocDate);
   }));
-  $('saveOilChangeBtn')?.addEventListener('click', () => saveOilChange({
-    odometer: $('oilOdometerInput')?.value,
-    amount: $('oilAmountInput')?.value,
-    note: $('oilNoteInput')?.value
-  }, true));
+  $('newOilChangeBtn')?.addEventListener('click', () => {
+    oilDraft = { date: todayISO(), odometer: '', amount: '', note: '' };
+    carDocumentPickerMonth = parseISO(oilDraft.date);
+    renderCarProfiles();
+    $('oilChangeForm')?.elements.odometer.focus();
+  });
+  $('cancelOilChangeBtn')?.addEventListener('click', () => {
+    oilDraft = null;
+    renderCarProfiles();
+    $('newOilChangeBtn')?.focus();
+  });
+  $('oilChangeForm')?.addEventListener('input', event => {
+    const { name, value } = event.target;
+    if (['odometer', 'amount', 'note'].includes(name)) oilDraft[name] = value;
+  });
+  $('oilChangeForm')?.addEventListener('submit', event => {
+    event.preventDefault();
+    saveOilChange();
+  });
   $('saveRepairBtn')?.addEventListener('click', () => saveRepair({
     date: repairDraftDate,
     note: $('repairNoteInput')?.value,
     amount: $('repairAmountInput')?.value
   }));
   docGrid.querySelectorAll('[data-oil-edit]').forEach(btn => btn.addEventListener('click', () => {
-    oilEditId = btn.dataset.oilEdit;
-    const item = normalizeOilHistory(activeCar().maintenance?.oilHistory, activeCar().maintenance?.oil).find(x => x.id === oilEditId);
-    if (item?.date) carDocumentPickerMonth = parseISO(item.date);
+    const item = normalizeOilHistory(activeCar().maintenance?.oilHistory, activeCar().maintenance?.oil).find(x => x.id === btn.dataset.oilEdit);
+    if (!item) return;
+    oilDraft = { ...item, date: item.date || todayISO() };
+    carDocumentPickerMonth = parseISO(oilDraft.date);
     activeCarDocumentKey = OIL_CHANGE.key;
     renderCarProfiles();
   }));
@@ -1512,28 +1532,17 @@ function saveCarDocument(key, value){
   renderCarAlerts();
   scheduleDriveSave();
 }
-function saveOilChange(patch, keepOpen=true){
+function saveOilChange(){
+  if (!oilDraft) return;
   const car = activeCar();
-  if (!car) return;
-  const currentMaintenance = normalizeCarMaintenance(car.maintenance);
-  const editingOil = oilEditId ? (currentMaintenance.oilHistory || []).find(item => item.id === oilEditId) : null;
-  const currentOil = normalizeOilChange(editingOil || currentMaintenance.oil);
-  const next = {
-    ...currentOil,
-    ...patch,
-    id: oilEditId || currentOil.id || uid(),
-    odometer: patch.odometer !== undefined ? parseNumber(patch.odometer) : currentOil.odometer,
-    amount: patch.amount !== undefined ? parseNumber(patch.amount) : currentOil.amount,
-    note: patch.note !== undefined ? String(patch.note || '').trim() : currentOil.note
-  };
-  const baseHistory = oilEditId ? (currentMaintenance.oilHistory || []).filter(item => item.id !== oilEditId) : (currentMaintenance.oilHistory || []);
-  const nextHistory = normalizeOilHistory([...baseHistory, next], next);
-  car.maintenance = normalizeCarMaintenance({ ...currentMaintenance, oil: latestOilChange(nextHistory, next), oilHistory: nextHistory });
+  const maintenance = normalizeCarMaintenance(car.maintenance);
+  const next = normalizeOilChange({ ...oilDraft, id: oilDraft.id || uid() });
+  const history = maintenance.oilHistory.filter(item => item.id !== next.id);
+  const oilHistory = normalizeOilHistory([...history, next], next);
+  car.maintenance = { ...maintenance, oil: latestOilChange(oilHistory, next), oilHistory };
+  oilDraft = null;
   saveLocal();
-  oilEditId = null;
-  activeCarDocumentKey = keepOpen ? OIL_CHANGE.key : null;
-  renderCarProfiles();
-  renderCarAlerts();
+  render();
   scheduleDriveSave();
 }
 function deleteOilChange(id){
@@ -1542,7 +1551,7 @@ function deleteOilChange(id){
   const currentMaintenance = normalizeCarMaintenance(car.maintenance);
   const nextHistory = normalizeOilHistory((currentMaintenance.oilHistory || []).filter(item => item.id !== id), null);
   car.maintenance = normalizeCarMaintenance({ ...currentMaintenance, oil: latestOilChange(nextHistory, null), oilHistory: nextHistory });
-  oilEditId = null;
+  if (oilDraft?.id === id) oilDraft = null;
   activeCarDocumentKey = OIL_CHANGE.key;
   saveLocal();
   renderCarProfiles();
